@@ -1,0 +1,1158 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simulador de Conclusiones Lógicas — Razonamiento Verbal</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    .option-card {
+      transition: transform 0.14s ease, border-color 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease;
+    }
+    .option-card:active {
+      transform: scale(0.992);
+    }
+    .fade-in {
+      animation: fadeIn 0.22s ease-out;
+    }
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(6px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-900 antialiased selection:bg-indigo-600 selection:text-white">
+  <!-- Contenedor principal de la aplicación -->
+  <div id="app" class="min-h-screen flex flex-col">
+    <!-- Encabezado superior -->
+    <header class="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-200">
+      <div class="max-w-5xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold text-base shadow-sm shrink-0">
+            CL
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-base sm:text-lg font-bold text-slate-900 truncate">
+              Simulador de Conclusiones Lógicas
+            </h1>
+            <p class="text-xs text-slate-500 truncate">
+              Razonamiento Verbal · 20 ejercicios con análisis deductivo
+            </p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3">
+          <!-- Indicador de racha y puntaje en vivo -->
+          <div id="live-stats" class="hidden sm:flex items-center gap-2 bg-slate-100 px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-700">
+            <span>Aciertos: <strong id="header-correct" class="text-emerald-700">0</strong>/<span id="header-total">20</span></span>
+            <span class="text-slate-300">|</span>
+            <span>Racha: <strong id="header-streak" class="text-indigo-700">0</strong></span>
+          </div>
+
+          <button
+            id="btn-reset-top"
+            type="button"
+            class="px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 active:bg-slate-300 transition cursor-pointer"
+          >
+            Reiniciar
+          </button>
+        </div>
+      </div>
+
+      <!-- Barra de progreso -->
+      <div class="w-full h-1.5 bg-slate-100">
+        <div
+          id="progress-bar"
+          class="h-full bg-indigo-600 transition-all duration-300"
+          style="width: 5%;"
+        ></div>
+      </div>
+    </header>
+
+    <!-- Contenido principal -->
+    <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+      <!-- Barra de configuración y navegación de preguntas -->
+      <section class="mb-6 bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-4">
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="question-counter" class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+              Pregunta 1 de 20
+            </span>
+            <span id="question-pattern" class="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-700">
+              Silogismo categórico
+            </span>
+          </div>
+
+          <!-- Modo de retroalimentación -->
+          <div class="flex items-center gap-2 text-xs sm:text-sm">
+            <label for="mode-select" class="text-slate-600 font-medium">Modo:</label>
+            <select
+              id="mode-select"
+              class="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs sm:text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            >
+              <option value="immediate">Corrección inmediata + explicación</option>
+              <option value="exam">Modo examen (explicación al finalizar o revisar)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Mapa de las 20 preguntas -->
+        <div
+          id="question-nav"
+          class="grid grid-cols-5 sm:grid-cols-10 md:grid-cols-20 gap-1.5"
+          aria-label="Navegación entre las 20 preguntas"
+        ></div>
+      </section>
+
+      <!-- Tarjeta del ejercicio activo -->
+      <section id="quiz-card" class="bg-white border border-slate-200 rounded-2xl p-5 sm:p-7 shadow-xs fade-in">
+        <div class="mb-5">
+          <div class="text-xs font-bold uppercase tracking-wider text-indigo-600 mb-2">
+            Premisas / Texto base
+          </div>
+          <blockquote
+            id="premise-text"
+            class="rounded-2xl bg-slate-50 border-l-4 border-indigo-600 p-4 sm:p-5 text-slate-800 text-base sm:text-lg leading-relaxed font-medium"
+          ></blockquote>
+          <p class="mt-3 text-sm text-slate-600 font-medium">
+            ¿Cuál de las siguientes alternativas constituye una conclusión lógica válida a partir de la información dada?
+          </p>
+        </div>
+
+        <!-- Opciones de respuesta -->
+        <div id="options-container" class="space-y-3"></div>
+
+        <!-- Panel de retroalimentación y explicación -->
+        <div id="feedback-panel" class="hidden mt-6 rounded-2xl border p-4 sm:p-5 fade-in"></div>
+
+        <!-- Controles inferiores de navegación -->
+        <div class="mt-6 pt-5 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <button
+            id="btn-prev"
+            type="button"
+            class="px-4 py-2.5 rounded-xl text-sm font-semibold border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:pointer-events-none transition cursor-pointer"
+          >
+            ← Anterior
+          </button>
+
+          <div class="flex items-center gap-2.5">
+            <button
+              id="btn-clear-choice"
+              type="button"
+              class="px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition cursor-pointer"
+            >
+              Limpiar respuesta
+            </button>
+
+            <button
+              id="btn-next"
+              type="button"
+              class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 active:bg-indigo-800 shadow-xs transition cursor-pointer"
+            >
+              Siguiente →
+            </button>
+
+            <button
+              id="btn-finish"
+              type="button"
+              class="hidden px-5 py-2.5 rounded-xl text-sm font-semibold bg-emerald-600 text-white hover:bg-emerald-700 active:bg-emerald-800 shadow-xs transition cursor-pointer"
+            >
+              Ver resultados finales
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Resumen final del simulador -->
+      <section id="summary-section" class="hidden mt-6 bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-xs fade-in">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-6 border-b border-slate-200">
+          <div>
+            <span class="inline-block px-3 py-1 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 mb-2">
+              Reporte del simulador
+            </span>
+            <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900">
+              Resultados de los 20 ejercicios
+            </h2>
+            <p id="summary-message" class="text-sm sm:text-base text-slate-600 mt-1"></p>
+          </div>
+
+          <div class="flex items-center gap-4 bg-slate-50 border border-slate-200 rounded-2xl px-5 py-4 shrink-0">
+            <div>
+              <div class="text-xs font-semibold uppercase text-slate-500">Puntaje</div>
+              <div id="final-score" class="text-3xl font-extrabold text-indigo-600">0 / 20</div>
+            </div>
+            <div class="h-10 w-px bg-slate-200"></div>
+            <div>
+              <div class="text-xs font-semibold uppercase text-slate-500">Precisión</div>
+              <div id="final-percent" class="text-2xl font-bold text-slate-800">0%</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Desglose por tipo de estructura lógica -->
+        <div id="category-breakdown" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 my-6"></div>
+
+        <!-- Botones de acción al finalizar -->
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-200">
+          <div class="flex flex-wrap gap-2.5">
+            <button
+              id="btn-review-all"
+              type="button"
+              class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-slate-900 text-white hover:bg-slate-800 transition cursor-pointer"
+            >
+              Revisar pregunta por pregunta
+            </button>
+            <button
+              id="btn-retry-wrong"
+              type="button"
+              class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-amber-100 text-amber-900 hover:bg-amber-200 transition cursor-pointer"
+            >
+              Reintentar solo fallidas
+            </button>
+          </div>
+
+          <button
+            id="btn-restart-full"
+            type="button"
+            class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition cursor-pointer"
+          >
+            Nuevo intento completo
+          </button>
+        </div>
+
+        <!-- Lista detallada de respuestas y explicaciones -->
+        <div id="detailed-review-list" class="mt-6 space-y-4"></div>
+      </section>
+    </main>
+
+    <!-- Pie de página -->
+    <footer class="bg-white border-t border-slate-200 py-4 px-4 text-center text-xs text-slate-500">
+      Simulador de Razonamiento Verbal · Evalúa validez deductiva estricta a partir de las premisas dadas.
+    </footer>
+  </div>
+
+  <!-- Notificación no intrusiva (reemplazo seguro de alert) -->
+  <div
+    id="toast-banner"
+    class="hidden fixed bottom-5 right-5 z-50 max-w-sm bg-slate-900 text-white text-sm font-medium px-4 py-3 rounded-2xl shadow-lg fade-in"
+    role="status"
+  ></div>
+
+  <script>
+    /**
+     * Banco de 20 ejercicios de conclusiones lógicas en razonamiento verbal.
+     * Cada ejercicio incluye:
+     * - id, category, premise, options (A-D), correctIndex, explanation, optionNotes
+     */
+    const EXERCISES = [
+      {
+        id: 1,
+        category: "Cadena deductiva",
+        premise:
+          "En un laboratorio de análisis de suelos, toda muestra con conductividad eléctrica elevada contiene sales solubles. Ninguna muestra con sales solubles se descarta sin registro fotográfico. La muestra S-04 presenta conductividad eléctrica elevada.",
+        options: [
+          "La muestra S-04 se descarta sin registro fotográfico.",
+          "La muestra S-04 no se descarta sin registro fotográfico.",
+          "Toda muestra con registro fotográfico tiene conductividad eléctrica elevada.",
+          "Ninguna muestra sin conductividad eléctrica elevada contiene sales solubles."
+        ],
+        correctIndex: 1,
+        explanation:
+          "Si S-04 tiene conductividad eléctrica elevada, contiene sales solubles (primera premisa); al contener sales solubles, no se descarta sin registro fotográfico (segunda premisa). La conclusión en B es necesaria.",
+        optionNotes: {
+          A: "Contradice la cadena lógica establecida por las dos premisas.",
+          B: "Válida por encadenamiento deductivo (A → B → no C).",
+          C: "Invierte la condición; puede haber registros fotográficos por otros motivos.",
+          D: "Excede el texto: no saber conductividad no excluye la presencia de sales."
+        }
+      },
+      {
+        id: 2,
+        category: "Condicional y falacia del consecuente",
+        premise:
+          "Si una propuesta de ley es aprobada en comisión, pasa al debate plenario. El proyecto sobre movilidad urbana pasó al debate plenario.",
+        options: [
+          "El proyecto sobre movilidad urbana fue aprobado en comisión.",
+          "Ningún proyecto rechazado llega al debate plenario.",
+          "Con los datos dados, no está garantizado que el proyecto haya sido aprobado en comisión.",
+          "Todo proyecto que llega al debate plenario fue aprobado por unanimidad."
+        ],
+        correctIndex: 2,
+        explanation:
+          "Estar en el debate plenario no garantiza haber sido aprobado en comisión (podría haber llegado por otra vía o regla no mencionada). Afirmar A sería cometer la falacia de afirmar el consecuente.",
+        optionNotes: {
+          A: "Falacia de afirmar el consecuente: el resultado no garantiza esa causa única.",
+          B: "El texto no menciona proyectos rechazados ni su trayectoria.",
+          C: "Precisa y lógicamente prudente frente a información incompleta.",
+          D: "Introduce un detalle ('unanimidad') completamente ausente del texto."
+        }
+      },
+      {
+        id: 3,
+        category: "Existencia parcial (Algunos)",
+        premise:
+          "Algunos arquitectos del estudio diseñan espacios hospitalarios. Todos los que diseñan espacios hospitalarios aplican normativas de accesibilidad.",
+        options: [
+          "Todos los arquitectos del estudio aplican normativas de accesibilidad.",
+          "Algunos arquitectos del estudio aplican normativas de accesibilidad.",
+          "Ningún arquitecto del estudio desconoce las normativas de accesibilidad.",
+          "Solo los arquitectos del estudio aplican normativas de accesibilidad."
+        ],
+        correctIndex: 1,
+        explanation:
+          "Como al menos algunos arquitectos del estudio diseñan espacios hospitalarios y todos ellos aplican normativas de accesibilidad, se sigue que al menos esos arquitectos aplican tales normativas.",
+        optionNotes: {
+          A: "Generaliza indebidamente a todos los arquitectos del estudio.",
+          B: "Conclusión válida de existencia parcial a partir de la intersección.",
+          C: "Equivale a 'todos', lo cual no está respaldado para el resto del grupo.",
+          D: "La palabra 'Solo' introduce una exclusividad que el texto no afirma."
+        }
+      },
+      {
+        id: 4,
+        category: "Exclusión universal (Ningún)",
+        premise:
+          "En el archivo histórico, ningún manuscrito encuadernado en pergamino se exhibe bajo luz directa. Todas las crónicas del siglo XVII en este archivo están encuadernadas en pergamino.",
+        options: [
+          "Algunas crónicas del siglo XVII de este archivo se exhiben bajo luz directa.",
+          "Ninguna crónica del siglo XVII de este archivo se exhibe bajo luz directa.",
+          "Todo documento que no se exhibe bajo luz directa es una crónica del siglo XVII.",
+          "Las crónicas del siglo XVIII sí se exhiben bajo luz directa."
+        ],
+        correctIndex: 1,
+        explanation:
+          "Las crónicas del siglo XVII de este archivo están encuadernadas en pergamino, y ningún manuscrito con esa encuadernación se exhibe bajo luz directa; por tanto, ninguna de esas crónicas se exhibe bajo luz directa.",
+        optionNotes: {
+          A: "Choca directamente con las dos premisas dadas.",
+          B: "Deducción exacta a partir de inclusión y exclusión universal.",
+          C: "Invierte la relación de pertenencia de forma inválida.",
+          D: "El texto no ofrece información sobre el siglo XVIII."
+        }
+      },
+      {
+        id: 5,
+        category: "Contrapositiva condicional",
+        premise:
+          "Cada vez que la presión del reactor supera los 120 bares, se abre la válvula de alivio. Esta mañana la válvula de alivio no se abrió.",
+        options: [
+          "La presión del reactor superó los 120 bares esta mañana.",
+          "La presión del reactor no superó los 120 bares esta mañana.",
+          "La válvula de alivio tiene un defecto mecánico.",
+          "La válvula de alivio se abre únicamente cuando hay exceso de temperatura."
+        ],
+        correctIndex: 1,
+        explanation:
+          "Por contraposición lógica: si superar los 120 bares siempre abre la válvula, y la válvula no se abrió esta mañana, entonces la presión no superó los 120 bares esta mañana.",
+        optionNotes: {
+          A: "Si hubiera superado los 120 bares, la válvula se habría abierto.",
+          B: "Contrapositiva válida: negación del consecuente implica negación del antecedente.",
+          C: "Suposición externa sobre fallas mecánicas no presente en el texto.",
+          D: "Introduce una condición exclusiva ('únicamente') no mencionada."
+        }
+      },
+      {
+        id: 6,
+        category: "Condición necesaria / Requisito",
+        premise:
+          "Para obtener la certificación de buceo avanzado, todo postulante debe completar al menos diez inmersiones nocturnas registradas. Valeria completó seis inmersiones nocturnas registradas.",
+        options: [
+          "Valeria ya obtuvo la certificación de buceo avanzado.",
+          "Valeria no ha completado el requisito mínimo de inmersiones nocturnas para la certificación avanzada.",
+          "Todos los que completan diez inmersiones nocturnas son instructores.",
+          "Valeria nunca podrá obtener la certificación de buceo avanzado."
+        ],
+        correctIndex: 1,
+        explanation:
+          "Seis inmersiones son menos de diez, por lo que no cumple con ese requisito exigido para obtener la certificación de buceo avanzado según las premisas.",
+        optionNotes: {
+          A: "No cumple el mínimo de diez inmersiones nocturnas exigido.",
+          B: "Conclusión precisa y estrictamente ajustada a las premisas.",
+          C: "Dato ajeno al texto sobre instructores.",
+          D: "Exagera con 'nunca': podría completar las que le faltan más adelante."
+        }
+      },
+      {
+        id: 7,
+        category: "Cuantificador parcial + negación universal",
+        premise:
+          "Algunos ensayos literarios de esta colección fueron escritos en el exilio. Ningún texto escrito en el exilio fue publicado originalmente en la capital.",
+        options: [
+          "Algunos ensayos literarios de esta colección no fueron publicados originalmente en la capital.",
+          "Todos los ensayos literarios de esta colección fueron escritos en el exilio.",
+          "Ningún ensayo literario fue publicado originalmente en la capital.",
+          "Todos los textos publicados en la capital son ensayos literarios."
+        ],
+        correctIndex: 0,
+        explanation:
+          "Hay ensayos literarios de esta colección escritos en el exilio, y ninguno escrito en el exilio se publicó originalmente en la capital; por lo tanto, al menos esos ensayos no se publicaron originalmente en la capital.",
+        optionNotes: {
+          A: "Válida: garantiza al menos los ensayos de la colección escritos en el exilio.",
+          B: "El texto dice 'algunos', no 'todos'.",
+          C: "Extiende la negación a todos los ensayos, incluidos los no escritos en el exilio.",
+          D: "Extrapolación infundada sobre todo lo publicado en la capital."
+        }
+      },
+      {
+        id: 8,
+        category: "Contrapositiva condicional",
+        premise:
+          "Si una semilla no recibe suficiente humedad durante la germinación, no desarrolla radícula sana. La semilla número 12 desarrolló una radícula sana.",
+        options: [
+          "La semilla número 12 recibió suficiente humedad durante la germinación.",
+          "La semilla número 12 no recibió suficiente humedad durante la germinación.",
+          "Todas las semillas desarrollan radícula sana en dos días.",
+          "La humedad excesiva impide siempre la germinación."
+        ],
+        correctIndex: 0,
+        explanation:
+          "Si no recibir suficiente humedad impide desarrollar radícula sana, y la semilla 12 sí desarrolló radícula sana, entonces no se dio la falta de humedad; es decir, recibió suficiente humedad.",
+        optionNotes: {
+          A: "Contrapositiva válida a partir de la regla condicional dada.",
+          B: "Si no hubiera recibido suficiente humedad, no habría desarrollado radícula sana.",
+          C: "Introduce plazos ('dos días') y generalidades ausentes del texto.",
+          D: "El texto no trata sobre humedad excesiva."
+        }
+      },
+      {
+        id: 9,
+        category: "Inclusión y modalidad",
+        premise:
+          "Todos los seminarios de ética profesional son obligatorios para egresar. Algunos seminarios de ética profesional se ofrecen durante el receso de verano.",
+        options: [
+          "Todos los cursos ofrecidos en el receso de verano son obligatorios para egresar.",
+          "Algunos cursos ofrecidos durante el receso de verano son obligatorios para egresar.",
+          "Ningún seminario de ética profesional se dicta en otro periodo.",
+          "Egresar es opcional si no se cursa el receso de verano."
+        ],
+        correctIndex: 1,
+        explanation:
+          "Los seminarios de ética profesional ofrecidos en el receso de verano son seminarios de ética profesional (por ende, obligatorios para egresar) y también pertenecen a los cursos del receso de verano.",
+        optionNotes: {
+          A: "Otros cursos del receso de verano podrían no ser obligatorios para egresar.",
+          B: "Conclusión válida sobre la intersección de ambos conjuntos.",
+          C: "Decir 'algunos' en verano no excluye otros periodos.",
+          D: "El texto no afirma que egresar sea opcional."
+        }
+      },
+      {
+        id: 10,
+        category: "Incompatibilidad con regla universal",
+        premise:
+          "Ningún visitante sin credencial visible puede ingresar al área restringida. Un mensajero ingresó al área restringida sin portar credencial visible.",
+        options: [
+          "El mensajero portaba una credencial visible.",
+          "El mensajero ingresó contraviniendo la regla de que ningún visitante sin credencial visible puede entrar.",
+          "Todos los mensajeros tienen prohibido el ingreso al área restringida.",
+          "El área restringida no tiene control de acceso."
+        ],
+        correctIndex: 1,
+        explanation:
+          "La premisa establece que ningún visitante sin credencial visible puede ingresar; si el mensajero ingresó sin credencial visible, el hecho descrito es incompatible con el cumplimiento de esa regla.",
+        optionNotes: {
+          A: "Contradice directamente la descripción del caso.",
+          B: "Refleja con precisión la tensión lógica entre la regla y el hecho dado.",
+          C: "Generaliza a todos los mensajeros sin base textual.",
+          D: "Suposición externa no respaldada por el texto."
+        }
+      },
+      {
+        id: 11,
+        category: "Implicación doble encadenada",
+        premise:
+          "Si un software es de código abierto, su licencia permite inspeccionar el código fuente. Todo programa cuya licencia permite inspeccionar el código fuente puede ser auditado por terceros.",
+        options: [
+          "Si un software es de código abierto, puede ser auditado por terceros.",
+          "Si un programa puede ser auditado por terceros, es necesariamente de código abierto.",
+          "Ningún software cerrado permite auditorías externas.",
+          "Todo código abierto es gratuito."
+        ],
+        correctIndex: 0,
+        explanation:
+          "Código abierto → permite inspeccionar el código fuente → puede ser auditado por terceros. Por transitividad condicional, se sigue A.",
+        optionNotes: {
+          A: "Transitividad válida de la cadena condicional.",
+          B: "Invierte la implicación final sin respaldo lógico.",
+          C: "El texto no habla de software cerrado ni de auditorías externas en general.",
+          D: "Confunde 'código abierto' con 'gratuito', tema no tratado aquí."
+        }
+      },
+      {
+        id: 12,
+        category: "Límite de certeza (Insuficiencia de datos)",
+        premise:
+          "En una empresa, los trabajadores con antigüedad mayor a cinco años reciben bono anual. Martín recibe bono anual.",
+        options: [
+          "Martín tiene necesariamente más de cinco años de antigüedad en la empresa.",
+          "Martín no tiene más de cinco años de antigüedad.",
+          "Con las premisas dadas, no se puede concluir con certeza que Martín tenga más de cinco años de antigüedad.",
+          "Ningún trabajador con menos de cinco años recibe bono."
+        ],
+        correctIndex: 2,
+        explanation:
+          "El texto dice que tener más de cinco años lleva al bono, pero no dice que sea la única forma de recibirlo (podría haber otros motivos o bonos). Por ello, no hay certeza absoluta.",
+        optionNotes: {
+          A: "Asume que el bono solo existe por superar los cinco años de antigüedad.",
+          B: "No se deduce de las premisas.",
+          C: "Reconoce con rigor los límites deductivos del enunciado.",
+          D: "El texto no excluye que existan otros criterios."
+        }
+      },
+      {
+        id: 13,
+        category: "Negación de regla universal",
+        premise:
+          "Todos los medicamentos de este estante requieren refrigeración constante. Un frasco de jarabe ubicado en este estante no requiere refrigeración constante.",
+        options: [
+          "El frasco de jarabe confirma la regla del estante.",
+          "El hecho planteado contradice la premisa de que todos los medicamentos de este estante requieren refrigeración constante.",
+          "Todos los jarabes se conservan a temperatura ambiente.",
+          "El estante está vacío."
+        ],
+        correctIndex: 1,
+        explanation:
+          "Si todos los elementos del estante requieren refrigeración constante, encontrar uno en el estante que no la requiere contradice directamente esa afirmación universal.",
+        optionNotes: {
+          A: "Al contrario, choca con la regla universal dada.",
+          B: "Conclusión lógica directa ante un contraejemplo dentro del conjunto.",
+          C: "Generalización abusiva sobre todos los jarabes.",
+          D: "Contradice que haya un frasco en el estante."
+        }
+      },
+      {
+        id: 14,
+        category: "Silogismo con cuantificador existencial",
+        premise:
+          "Algunas especies endémicas de esta isla habitan en zonas costeras. Ninguna especie que habita en zonas costeras de esta isla es de alta montaña.",
+        options: [
+          "Algunas especies endémicas de esta isla no son de alta montaña.",
+          "Ninguna especie endémica de esta isla es de alta montaña.",
+          "Todas las especies de alta montaña son endémicas.",
+          "Las zonas costeras no tienen especies endémicas."
+        ],
+        correctIndex: 0,
+        explanation:
+          "Las especies endémicas de esta isla que habitan en zonas costeras no son de alta montaña; por tanto, al menos algunas especies endémicas de esta isla no son de alta montaña.",
+        optionNotes: {
+          A: "Deducción válida a partir de la intersección de premisas.",
+          B: "Exagera a 'ninguna'; podría haber otras especies endémicas que sí sean de alta montaña.",
+          C: "Invierte y generaliza sin base en el texto.",
+          D: "Contradice la existencia de especies endémicas en zonas costeras."
+        }
+      },
+      {
+        id: 15,
+        category: "Condicional y negación",
+        premise:
+          "Si un tren llega con más de quince minutos de retraso, se activa el protocolo de reembolso automático. El tren de las 08:00 no activó el protocolo de reembolso automático.",
+        options: [
+          "El tren de las 08:00 no llegó con más de quince minutos de retraso.",
+          "El tren de las 08:00 llegó exactamente a tiempo.",
+          "El protocolo de reembolso automático fue suspendido.",
+          "Todos los trenes de la mañana sufren retrasos."
+        ],
+        correctIndex: 0,
+        explanation:
+          "Si superar los quince minutos de retraso activa siempre el protocolo, y este no se activó en el tren de las 08:00, entonces no llegó con más de quince minutos de retraso.",
+        optionNotes: {
+          A: "Contrapositiva válida: si no se activó, no se dio la condición suficiente.",
+          B: "No haber superado 15 minutos no equivale a llegar 'exactamente a tiempo'.",
+          C: "Suposición externa no sustentada por el texto.",
+          D: "Dato no mencionado en las premisas."
+        }
+      },
+      {
+        id: 16,
+        category: "Inclusión categórica",
+        premise:
+          "Todas las lenguas criollas son lenguas naturales. Ninguna lengua artificial es una lengua natural.",
+        options: [
+          "Ninguna lengua criolla es una lengua artificial.",
+          "Algunas lenguas artificiales son lenguas criollas.",
+          "Todas las lenguas naturales son lenguas criollas.",
+          "Las lenguas criollas no tienen gramática."
+        ],
+        correctIndex: 0,
+        explanation:
+          "Las lenguas criollas son lenguas naturales, y ninguna lengua artificial es lengua natural; en consecuencia, ninguna lengua criolla puede ser una lengua artificial.",
+        optionNotes: {
+          A: "Conclusión válida por exclusión mutua mediada por 'lenguas naturales'.",
+          B: "Contradice ambas premisas.",
+          C: "Invierte la inclusión ('todo A es B' no implica 'todo B es A').",
+          D: "Dato ajeno al enunciado."
+        }
+      },
+      {
+        id: 17,
+        category: "Evaluación de inferencia débil",
+        premise:
+          "En una encuesta realizada a cien estudiantes, setenta afirmaron estudiar con música instrumental. Veinte de esos setenta indicaron que estudian mejor en silencio absoluto.",
+        options: [
+          "Al menos veinte estudiantes encuestados afirmaron estudiar con música instrumental.",
+          "Todos los estudiantes encuestados estudian mejor con música instrumental.",
+          "Ningún estudiante que estudia con música instrumental rinde bien.",
+          "Treinta estudiantes no respondieron la encuesta."
+        ],
+        correctIndex: 0,
+        explanation:
+          "Los veinte estudiantes forman parte de los setenta que afirmaron estudiar con música instrumental; por tanto, es cierto que al menos veinte afirmaron estudiar con música instrumental.",
+        optionNotes: {
+          A: "Válida: es un subconjunto explícito de los setenta.",
+          B: "Solo setenta de cien lo afirmaron, y veinte de ellos mencionaron silencio absoluto.",
+          C: "El texto no evalúa rendimiento académico ni prohíbe combinaciones.",
+          D: "El texto no dice que treinta no hayan respondido; solo indica que setenta dijeron eso."
+        }
+      },
+      {
+        id: 18,
+        category: "Regla condicional y caso particular",
+        premise:
+          "Si un contrato carece de firma de ambas partes, no entra en vigencia. El contrato de arrendamiento N.° 45 ya entró en vigencia.",
+        options: [
+          "El contrato de arrendamiento N.° 45 no carece de firma de ambas partes.",
+          "El contrato de arrendamiento N.° 45 fue firmado ante notario público.",
+          "Todos los contratos vigentes tienen una duración de un año.",
+          "El contrato de arrendamiento N.° 45 carece de firma."
+        ],
+        correctIndex: 0,
+        explanation:
+          "Carecer de firma de ambas partes impide entrar en vigencia; como el contrato N.° 45 sí entró en vigencia, no se cumple esa falta de firma.",
+        optionNotes: {
+          A: "Contrapositiva correcta de la condición dada.",
+          B: "El texto no menciona intervención notarial.",
+          C: "Dato no presente en las premisas.",
+          D: "Contradice que haya entrado en vigencia bajo la regla dada."
+        }
+      },
+      {
+        id: 19,
+        category: "Cuantificadores combinados",
+        premise:
+          "Todos los miembros del comité evaluador firmaron el acta final. Algunos miembros del comité evaluador presentaron observaciones escritas.",
+        options: [
+          "Algunos que presentaron observaciones escritas firmaron el acta final.",
+          "Todos los que firmaron el acta final presentaron observaciones escritas.",
+          "Ningún miembro del comité firmó el acta final.",
+          "Quienes no firmaron el acta no forman parte del comité."
+        ],
+        correctIndex: 0,
+        explanation:
+          "Quienes presentaron observaciones escritas son miembros del comité evaluador, y todos los miembros del comité evaluador firmaron el acta final; por tanto, al menos esos miembros firmaron el acta final.",
+        optionNotes: {
+          A: "Deducción válida a partir de la intersección entre 'observaciones' y 'miembros del comité'.",
+          B: "Generaliza 'algunos' a 'todos'.",
+          C: "Contradice la primera premisa.",
+          D: "Aunque en este marco no habría miembros sin firma, la opción A es la conclusión directa sobre los que presentaron observaciones."
+        }
+      },
+      {
+        id: 20,
+        category: "Certeza vs. suposición",
+        premise:
+          "Si un archivo digital excede los 50 MB, no puede adjuntarse directamente al correo institucional. El informe final pesa 62 MB.",
+        options: [
+          "El informe final no puede adjuntarse directamente al correo institucional.",
+          "El informe final no puede enviarse por ningún medio digital.",
+          "El informe final está comprimido en formato ZIP.",
+          "Los archivos de 40 MB no pueden adjuntarse al correo institucional."
+        ],
+        correctIndex: 0,
+        explanation:
+          "62 MB excede los 50 MB; por lo tanto, se cumple el antecedente de la regla y se concluye con certeza que no puede adjuntarse directamente al correo institucional.",
+        optionNotes: {
+          A: "Aplicación directa de modus ponens sobre el límite de 50 MB.",
+          B: "Exagera: el texto solo habla de adjuntarlo directamente al correo institucional.",
+          C: "El formato del archivo no aparece en el texto.",
+          D: "40 MB no excede los 50 MB, por lo que no activa esa regla."
+        }
+      }
+    ];
+
+    // Estado del simulador
+    const state = {
+      currentIndex: 0,
+      answers: Array(EXERCISES.length).fill(null),
+      mode: "immediate", // "immediate" | "exam"
+      questionOrder: EXERCISES.map((_, idx) => idx),
+      isFinished: false,
+      showDetailedReview: false
+    };
+
+    // Referencias del DOM
+    const elQuestionCounter = document.getElementById("question-counter");
+    const elQuestionPattern = document.getElementById("question-pattern");
+    const elQuestionNav = document.getElementById("question-nav");
+    const elPremiseText = document.getElementById("premise-text");
+    const elOptionsContainer = document.getElementById("options-container");
+    const elFeedbackPanel = document.getElementById("feedback-panel");
+    const elProgressBar = document.getElementById("progress-bar");
+    const elModeSelect = document.getElementById("mode-select");
+
+    const elHeaderCorrect = document.getElementById("header-correct");
+    const elHeaderTotal = document.getElementById("header-total");
+    const elHeaderStreak = document.getElementById("header-streak");
+
+    const elBtnPrev = document.getElementById("btn-prev");
+    const elBtnNext = document.getElementById("btn-next");
+    const elBtnClear = document.getElementById("btn-clear-choice");
+    const elBtnFinish = document.getElementById("btn-finish");
+    const elBtnResetTop = document.getElementById("btn-reset-top");
+
+    const elSummarySection = document.getElementById("summary-section");
+    const elFinalScore = document.getElementById("final-score");
+    const elFinalPercent = document.getElementById("final-percent");
+    const elSummaryMessage = document.getElementById("summary-message");
+    const elCategoryBreakdown = document.getElementById("category-breakdown");
+    const elDetailedReviewList = document.getElementById("detailed-review-list");
+    const elBtnReviewAll = document.getElementById("btn-review-all");
+    const elBtnRetryWrong = document.getElementById("btn-retry-wrong");
+    const elBtnRestartFull = document.getElementById("btn-restart-full");
+    const elToastBanner = document.getElementById("toast-banner");
+
+    let toastTimeout = null;
+
+    function showToast(message) {
+      elToastBanner.textContent = message;
+      elToastBanner.classList.remove("hidden");
+      if (toastTimeout) clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        elToastBanner.classList.add("hidden");
+      }, 2800);
+    }
+
+    function getActiveExercise(position = state.currentIndex) {
+      const exerciseIdx = state.questionOrder[position];
+      return EXERCISES[exerciseIdx];
+    }
+
+    function computeScoreStats() {
+      let correctCount = 0;
+      let answeredCount = 0;
+      let currentStreak = 0;
+      let bestStreak = 0;
+
+      state.questionOrder.forEach((exerciseIdx, pos) => {
+        const chosen = state.answers[pos];
+        if (chosen !== null) {
+          answeredCount += 1;
+          if (chosen === EXERCISES[exerciseIdx].correctIndex) {
+            correctCount += 1;
+            currentStreak += 1;
+            if (currentStreak > bestStreak) bestStreak = currentStreak;
+          } else {
+            currentStreak = 0;
+          }
+        } else {
+          currentStreak = 0;
+        }
+      });
+
+      return { correctCount, answeredCount, currentStreak, bestStreak };
+    }
+
+    function updateHeaderStats() {
+      const { correctCount, currentStreak } = computeScoreStats();
+      const total = state.questionOrder.length;
+      elHeaderCorrect.textContent = String(correctCount);
+      elHeaderTotal.textContent = String(total);
+      elHeaderStreak.textContent = String(currentStreak);
+
+      const pct = ((state.currentIndex + 1) / total) * 100;
+      elProgressBar.style.width = `${pct}%`;
+    }
+
+    function renderQuestionNav() {
+      elQuestionNav.innerHTML = "";
+      const total = state.questionOrder.length;
+
+      for (let i = 0; i < total; i += 1) {
+        const exerciseIdx = state.questionOrder[i];
+        const ex = EXERCISES[exerciseIdx];
+        const chosen = state.answers[i];
+        const isCurrent = i === state.currentIndex;
+
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = String(i + 1);
+        btn.title = `Ejercicio ${i + 1} (${ex.category})`;
+
+        let classes =
+          "h-9 rounded-xl text-xs font-bold border transition cursor-pointer flex items-center justify-center ";
+
+        if (isCurrent) {
+          classes += "ring-2 ring-indigo-600 ring-offset-1 border-indigo-600 bg-indigo-600 text-white ";
+        } else if (chosen !== null) {
+          if (state.mode === "immediate" || state.isFinished) {
+            if (chosen === ex.correctIndex) {
+              classes += "bg-emerald-50 border-emerald-400 text-emerald-800 hover:bg-emerald-100 ";
+            } else {
+              classes += "bg-rose-50 border-rose-400 text-rose-800 hover:bg-rose-100 ";
+            }
+          } else {
+            classes += "bg-indigo-50 border-indigo-300 text-indigo-800 hover:bg-indigo-100 ";
+          }
+        } else {
+          classes += "bg-white border-slate-200 text-slate-600 hover:bg-slate-50 ";
+        }
+
+        btn.className = classes;
+        btn.addEventListener("click", () => {
+          state.currentIndex = i;
+          renderAll();
+        });
+
+        elQuestionNav.appendChild(btn);
+      }
+    }
+
+    function renderQuestionCard() {
+      const total = state.questionOrder.length;
+      const ex = getActiveExercise();
+      const chosen = state.answers[state.currentIndex];
+      const letters = ["A", "B", "C", "D"];
+
+      elQuestionCounter.textContent = `Pregunta ${state.currentIndex + 1} de ${total}`;
+      elQuestionPattern.textContent = ex.category;
+      elPremiseText.textContent = ex.premise;
+
+      elOptionsContainer.innerHTML = "";
+      const showFeedbackNow =
+        chosen !== null && (state.mode === "immediate" || state.isFinished);
+
+      ex.options.forEach((optText, idx) => {
+        const isSelected = chosen === idx;
+        const isCorrectOption = idx === ex.correctIndex;
+
+        const card = document.createElement("button");
+        card.type = "button";
+
+        let cardStyle =
+          "option-card w-full text-left rounded-2xl border p-4 flex items-start gap-3.5 cursor-pointer ";
+
+        if (showFeedbackNow) {
+          if (isCorrectOption) {
+            cardStyle +=
+              "bg-emerald-50/90 border-emerald-500 text-slate-900 shadow-xs ";
+          } else if (isSelected && !isCorrectOption) {
+            cardStyle +=
+              "bg-rose-50/90 border-rose-500 text-slate-900 shadow-xs ";
+          } else {
+            cardStyle +=
+              "bg-white border-slate-200 text-slate-600 opacity-80 ";
+          }
+        } else if (isSelected) {
+          cardStyle +=
+            "bg-indigo-50/80 border-indigo-600 text-slate-900 shadow-xs ";
+        } else {
+          cardStyle +=
+            "bg-white border-slate-200 text-slate-800 hover:border-indigo-300 hover:bg-slate-50/70 ";
+        }
+
+        card.className = cardStyle;
+
+        // Badge de letra A, B, C, D
+        let badgeStyle =
+          "w-8 h-8 rounded-xl flex items-center justify-center text-xs font-extrabold shrink-0 mt-0.5 ";
+        if (showFeedbackNow) {
+          if (isCorrectOption) {
+            badgeStyle += "bg-emerald-600 text-white ";
+          } else if (isSelected) {
+            badgeStyle += "bg-rose-600 text-white ";
+          } else {
+            badgeStyle += "bg-slate-100 text-slate-600 ";
+          }
+        } else if (isSelected) {
+          badgeStyle += "bg-indigo-600 text-white ";
+        } else {
+          badgeStyle += "bg-slate-100 text-slate-700 ";
+        }
+
+        const badge = document.createElement("span");
+        badge.className = badgeStyle;
+        badge.textContent = letters[idx];
+
+        const textWrap = document.createElement("div");
+        textWrap.className = "flex-1 min-w-0";
+
+        const mainLine = document.createElement("div");
+        mainLine.className = "text-sm sm:text-base font-medium leading-snug";
+        mainLine.textContent = optText;
+        textWrap.appendChild(mainLine);
+
+        if (showFeedbackNow && ex.optionNotes && ex.optionNotes[letters[idx]]) {
+          const note = document.createElement("div");
+          note.className = "mt-1.5 text-xs leading-relaxed text-slate-600";
+          note.textContent = ex.optionNotes[letters[idx]];
+          textWrap.appendChild(note);
+        }
+
+        card.appendChild(badge);
+        card.appendChild(textWrap);
+
+        card.addEventListener("click", () => {
+          state.answers[state.currentIndex] = idx;
+          renderAll();
+        });
+
+        elOptionsContainer.appendChild(card);
+      });
+
+      // Panel de explicación
+      if (showFeedbackNow) {
+        const isRight = chosen === ex.correctIndex;
+        elFeedbackPanel.classList.remove("hidden");
+        elFeedbackPanel.className = isRight
+          ? "mt-6 rounded-2xl border border-emerald-300 bg-emerald-50/70 p-4 sm:p-5 fade-in"
+          : "mt-6 rounded-2xl border border-rose-300 bg-rose-50/70 p-4 sm:p-5 fade-in";
+
+        const statusTitle = isRight
+          ? "¡Conclusión válida! Respuesta correcta."
+          : `Respuesta incorrecta. La opción válida es ${letters[ex.correctIndex]}.`;
+
+        const titleColor = isRight ? "text-emerald-900" : "text-rose-900";
+
+        elFeedbackPanel.innerHTML = `
+          <div class="font-bold text-sm sm:text-base ${titleColor} mb-1.5">${statusTitle}</div>
+          <p class="text-sm text-slate-800 leading-relaxed">${ex.explanation}</p>
+        `;
+      } else {
+        elFeedbackPanel.classList.add("hidden");
+        elFeedbackPanel.innerHTML = "";
+      }
+
+      // Botones de navegación
+      elBtnPrev.disabled = state.currentIndex === 0;
+      const isLastQuestion = state.currentIndex === total - 1;
+      elBtnNext.classList.toggle("hidden", isLastQuestion);
+      elBtnFinish.classList.toggle("hidden", !isLastQuestion);
+    }
+
+    function renderSummarySection() {
+      if (!state.isFinished) {
+        elSummarySection.classList.add("hidden");
+        return;
+      }
+
+      elSummarySection.classList.remove("hidden");
+      const total = state.questionOrder.length;
+      const { correctCount, answeredCount } = computeScoreStats();
+      const pct = Math.round((correctCount / total) * 100);
+
+      elFinalScore.textContent = `${correctCount} / ${total}`;
+      elFinalPercent.textContent = `${pct}%`;
+
+      if (pct >= 85) {
+        elSummaryMessage.textContent = `Excelente dominio deductivo (${answeredCount}/${total} respondidas). Distingues con precisión lo que se sigue lógicamente de lo que es suposición.`;
+      } else if (pct >= 60) {
+        elSummaryMessage.textContent = `Buen desempeño (${answeredCount}/${total} respondidas). Revisa los casos donde se invierte una condición o se generaliza más allá de las premisas.`;
+      } else {
+        elSummaryMessage.textContent = `Has completado el bloque (${answeredCount}/${total} respondidas). Revisa las explicaciones para afianzar contrapositivas, cuantificadores y límites del texto.`;
+      }
+
+      // Desglose por categoría
+      const catMap = new Map();
+      state.questionOrder.forEach((exerciseIdx, pos) => {
+        const ex = EXERCISES[exerciseIdx];
+        if (!catMap.has(ex.category)) {
+          catMap.set(ex.category, { total: 0, correct: 0 });
+        }
+        const entry = catMap.get(ex.category);
+        entry.total += 1;
+        if (state.answers[pos] === ex.correctIndex) {
+          entry.correct += 1;
+        }
+      });
+
+      elCategoryBreakdown.innerHTML = "";
+      catMap.forEach((stats, catName) => {
+        const box = document.createElement("div");
+        box.className = "rounded-xl border border-slate-200 bg-slate-50 p-3.5";
+        box.innerHTML = `
+          <div class="text-xs font-semibold text-slate-500">${catName}</div>
+          <div class="text-lg font-bold text-slate-900 mt-0.5">${stats.correct} / ${stats.total}</div>
+        `;
+        elCategoryBreakdown.appendChild(box);
+      });
+
+      // Botón reintentar solo fallidas
+      const wrongPositions = [];
+      state.questionOrder.forEach((exerciseIdx, pos) => {
+        if (state.answers[pos] !== EXERCISES[exerciseIdx].correctIndex) {
+          wrongPositions.push(exerciseIdx);
+        }
+      });
+
+      elBtnRetryWrong.disabled = wrongPositions.length === 0;
+      elBtnRetryWrong.classList.toggle("opacity-50", wrongPositions.length === 0);
+      elBtnRetryWrong.classList.toggle("pointer-events-none", wrongPositions.length === 0);
+      elBtnRetryWrong.textContent =
+        wrongPositions.length > 0
+          ? `Reintentar no acertadas (${wrongPositions.length})`
+          : "¡Todas acertadas!";
+
+      if (state.showDetailedReview) {
+        renderDetailedReview();
+      } else {
+        elDetailedReviewList.innerHTML = "";
+      }
+    }
+
+    function renderDetailedReview() {
+      const letters = ["A", "B", "C", "D"];
+      elDetailedReviewList.innerHTML = "";
+
+      state.questionOrder.forEach((exerciseIdx, pos) => {
+        const ex = EXERCISES[exerciseIdx];
+        const chosen = state.answers[pos];
+        const isCorrect = chosen === ex.correctIndex;
+
+        const item = document.createElement("div");
+        item.className = `rounded-2xl border p-4 sm:p-5 ${
+          isCorrect ? "border-emerald-200 bg-emerald-50/30" : "border-rose-200 bg-rose-50/30"
+        }`;
+
+        const userAnswerLabel =
+          chosen !== null ? `${letters[chosen]}) ${ex.options[chosen]}` : "Sin responder";
+        const rightAnswerLabel = `${letters[ex.correctIndex]}) ${ex.options[ex.correctIndex]}`;
+
+        item.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <span class="text-xs font-bold uppercase tracking-wide ${
+              isCorrect ? "text-emerald-700" : "text-rose-700"
+            }">
+              Ejercicio ${pos + 1} · ${isCorrect ? "Correcta" : "Revisar"}
+            </span>
+            <span class="text-xs font-medium text-slate-500">${ex.category}</span>
+          </div>
+          <p class="text-sm font-medium text-slate-900 mb-3">${ex.premise}</p>
+          <div class="text-xs sm:text-sm space-y-1 mb-2.5">
+            <div><strong class="text-slate-700">Tu respuesta:</strong> <span class="text-slate-800">${userAnswerLabel}</span></div>
+            <div><strong class="text-emerald-800">Respuesta correcta:</strong> <span class="text-slate-900 font-medium">${rightAnswerLabel}</span></div>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-700 leading-relaxed bg-white/80 rounded-xl p-3 border border-slate-200/70">
+            ${ex.explanation}
+          </p>
+        `;
+
+        elDetailedReviewList.appendChild(item);
+      });
+    }
+
+    function renderAll() {
+      updateHeaderStats();
+      renderQuestionNav();
+      renderQuestionCard();
+      renderSummarySection();
+    }
+
+    function resetSimulator(customOrder = null, toastMsg = "Simulador reiniciado.") {
+      state.questionOrder = customOrder ? [...customOrder] : EXERCISES.map((_, idx) => idx);
+      state.answers = Array(state.questionOrder.length).fill(null);
+      state.currentIndex = 0;
+      state.isFinished = false;
+      state.showDetailedReview = false;
+      renderAll();
+      showToast(toastMsg);
+    }
+
+    // Event listeners
+    elModeSelect.addEventListener("change", (e) => {
+      state.mode = e.target.value;
+      renderAll();
+      showToast(
+        state.mode === "immediate"
+          ? "Modo corrección inmediata activado."
+          : "Modo examen activado."
+      );
+    });
+
+    elBtnPrev.addEventListener("click", () => {
+      if (state.currentIndex > 0) {
+        state.currentIndex -= 1;
+        renderAll();
+      }
+    });
+
+    elBtnNext.addEventListener("click", () => {
+      if (state.currentIndex < state.questionOrder.length - 1) {
+        state.currentIndex += 1;
+        renderAll();
+      }
+    });
+
+    elBtnClear.addEventListener("click", () => {
+      state.answers[state.currentIndex] = null;
+      renderAll();
+      showToast("Respuesta limpiada.");
+    });
+
+    elBtnFinish.addEventListener("click", () => {
+      state.isFinished = true;
+      state.showDetailedReview = true;
+      renderAll();
+      elSummarySection.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+
+    elBtnResetTop.addEventListener("click", () => {
+      resetSimulator(null, "Simulador reiniciado desde el inicio.");
+    });
+
+    elBtnRestartFull.addEventListener("click", () => {
+      resetSimulator(null, "Nuevo intento completo de 20 ejercicios.");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+
+    elBtnReviewAll.addEventListener("click", () => {
+      state.showDetailedReview = !state.showDetailedReview;
+      renderSummarySection();
+      if (state.showDetailedReview) {
+        elDetailedReviewList.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+    });
+
+    elBtnRetryWrong.addEventListener("click", () => {
+      const wrongIndices = [];
+      state.questionOrder.forEach((exerciseIdx, pos) => {
+        if (state.answers[pos] !== EXERCISES[exerciseIdx].correctIndex) {
+          wrongIndices.push(exerciseIdx);
+        }
+      });
+
+      if (wrongIndices.length > 0) {
+        resetSimulator(
+          wrongIndices,
+          `Práctica enfocada en ${wrongIndices.length} ejercicio(s) por reforzar.`
+        );
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    });
+
+    // Inicialización al cargar la página
+    window.addEventListener("DOMContentLoaded", () => {
+      renderAll();
+    });
+  </script>
+</body>
+</html>
